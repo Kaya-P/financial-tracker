@@ -44,8 +44,8 @@ export default function TrendsAnalysis() {
 
   const fetchAll = async () => {
     if (!range[0] || !range[1]) return;
-    const from = range[0].format("YYYY-MM-DD");
-    const to = range[1].format("YYYY-MM-DD");
+    const from = range[0].startOf("month").format("YYYY-MM-DD");
+    const to = range[1].endOf("month").format("YYYY-MM-DD");
     setLoading(true);
     try {
       const [pie, monthCat, monthCard, cf] = await Promise.all([
@@ -84,7 +84,7 @@ export default function TrendsAnalysis() {
     });
     row.total = total;
     return row;
-  });
+  }).sort((a, b) => b.total - a.total);
 
   const catTotalRow = { category: "TOTAL", key: "total" };
   let grandTotal = 0;
@@ -124,7 +124,7 @@ export default function TrendsAnalysis() {
     });
     row.total = total;
     return row;
-  });
+  }).sort((a, b) => b.total - a.total);
 
   const cardTableColumns = [
     { title: "Card", dataIndex: "account_source", key: "account_source", fixed: "left", width: 180 },

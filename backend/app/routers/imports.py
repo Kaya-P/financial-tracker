@@ -1,7 +1,7 @@
 import pdfplumber
 import io
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.transaction import Transaction
@@ -101,9 +101,18 @@ async def commit_import(
     imported = 0
     duplicates = 0
 
+    from collections import Counter
+    import_counts = Counter()
     for txn in body.transactions:
-        existing = await db.execute(
-            select(Transaction).where(
+        key = (str(txn.date), txn.description, float(txn.amount), txn.account_source)
+        import_counts[key] += 1
+
+    inserted_counts = Counter()
+    for txn in body.transactions:
+        key = (str(txn.date), txn.description, float(txn.amount), txn.account_source)
+
+        existing_result = await db.execute(
+            select(func.count(Transaction.id)).where(
                 and_(
                     Transaction.date == txn.date,
                     Transaction.description == txn.description,
@@ -112,7 +121,10 @@ async def commit_import(
                 )
             )
         )
-        if existing.scalar_one_or_none():
+        existing_count = existing_result.scalar() or 0
+        already_inserted = inserted_counts[key]
+
+        if existing_count + already_inserted >= import_counts[key]:
             duplicates += 1
             continue
 
@@ -124,6 +136,7 @@ async def commit_import(
             account_source=txn.account_source,
             import_filename=txn.import_filename,
         ))
+        inserted_counts[key] += 1
         imported += 1
 
     await db.commit()

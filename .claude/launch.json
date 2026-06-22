@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend",
+      "runtimeExecutable": "/Users/tharan/.nvm/versions/node/v22.23.0/bin/node",
+      "runtimeArgs": ["node_modules/.bin/vite"],
+      "port": 5173,
+      "autoPort": true,
+      "cwd": "frontend",
+      "env": {
+        "PATH": "/Users/tharan/.nvm/versions/node/v22.23.0/bin:/usr/local/bin:/usr/bin:/bin"
+      }
+    }
+  ]
+}

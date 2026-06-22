@@ -53,7 +53,9 @@ Navigation via a dropdown menu with 4 pages:
   1. **Pie chart:** Monthly spending by category across all cards
   2. **Category breakdown table:** Rows = categories, columns = months in selected range, cells = sum of spending; total row at bottom
   3. **Card comparison table:** Rows = account sources, columns = months in selected range, cells = total spend per card per month
-  4. **Income vs. Spend trend graph:** Time series line chart across all months in range; two lines (income, spending); hover tooltip shows exact amounts for that month
+  4. **Income vs. Spend trend graph:** Time series line chart across all months in range; two lines (income, spending); hover tooltip shows exact amounts for that month. **Based solely on Fidelity Checking Account transactions** to avoid double-counting — shows true monthly cash flow from the checking account.
+- **Note:** All Trends & Analysis charts exclude "Credit Card Payment" category to avoid double-counting (individual card charges are already tracked)
+- **Tables sorted descending** by total amount
 
 ---
 
@@ -111,10 +113,8 @@ Navigation via a dropdown menu with 4 pages:
   - **Deposits section:** Date, Reference, Description, Amount (positive)
   - **Withdrawals section:** Date, Reference, Description, Amount (negative)
 - **Deposit handling:** Categorize deposits as "Income" (payroll, Venmo cashout, etc.)
-- **Withdrawal handling:**
-  - Filter out credit card bill payments: descriptions matching patterns like "CITI AUTOPAY", "AMEX EPAYMENT", "CHASE CREDIT C", "CARDMEMBER SER" — these are already captured as individual charges on the respective credit card statements
-  - **Keep non-credit-card withdrawals** (e.g. rent: "Direct Propert WEB PMTS", utilities: "CON ED OF NY CECONY") — categorize these with the standard regex rules as expenses
-  - This avoids double-counting while still capturing direct-from-checking expenses
+- **Withdrawal handling:** Include ALL withdrawals as debits (positive amount), including credit card bill payments. Credit card payments are categorized as "Credit Card Payment". Non-CC withdrawals (rent, utilities) are categorized with standard regex rules.
+  - Note: Credit Card Payment category is excluded from Trends & Analysis charts to avoid double-counting, but visible in View Transactions
 
 ---
 
@@ -132,7 +132,7 @@ Normalization during import:
 | Citi CSV | Debit column = charge | Store Debit as positive |
 | Fidelity CC PDF | Charge | Store as-is (positive) |
 | Fidelity Checking Deposits | Deposit (income) | Store as negative (money in) |
-| Fidelity Checking Withdrawals (non-CC) | Already negative | Store as positive (money out) |
+| Fidelity Checking Withdrawals | Already negative | Store as positive (money out) |
 
 ---
 
@@ -142,24 +142,27 @@ Categories applied via regex pattern matching during import. Unmatched transacti
 
 | Category | Example Patterns |
 |---|---|
-| Income | payroll, salary, direct dep, interest payment, dividend, venmo cashout |
+| Income | payroll, salary, direct dep, dividend received, venmo cashout, elan cardsvc redemption |
+| Credit Card Payment | citi autopay, amex epayment, chase credit c, cardmember ser (excluded from Trends & Analysis charts) |
 | Taxes | irs, tax withheld, federal tax |
-| Transfer | transfer, zelle, venmo (non-cashout) |
+| Transfer | transfer, zelle, atm, withdrawal, deposit |
 | Groceries | whole food, trader joe, safeway, kroger, costco (non-gas), sprouts, wegman, publix, aldi, smiths food, erminas market |
 | Transportation | lyft, uber (not uber eat), metro, transit, mta, caltrain, bart, amtrak, lirr |
-| Dining & Bars | uber eat, doordash, grubhub, seamless, instacart, restaurant, cafe, coffee, starbucks, mcdonald, chipotle, subway, pizza, sushi, ramen, burger, taco, dunkin, mealpal |
-| Utilities | electric, gas & electric, water bill, internet, comcast, verizon, at&t, t-mobile, spectrum, con ed |
-| Health | pharmacy, cvs, walgreen, rite aid, dental, doctor, clinic, hospital, medical, health, derm, apothecary |
-| Shopping | amazon, apple.com, google, target, walmart, best buy, home depot, ikea, nordstrom, macy, gap, h&m, zara, cole haan, kardo |
-| Entertainment | netflix, spotify, hulu, disney, hbo, apple tv, youtube, twitch, audible, kindle |
-| Travel | airline, delta, united, southwest, american air, jetblue, spirit, frontier, hotel, marriott, hilton, airbnb, avis, resort |
-| Golf | golf, glf, bethpage, neshanicvalley, recreation.gov, sand hollow |
+| Dining & Bars | uber eat, doordash, grubhub, seamless, instacart, restaurant, cafe, coffee, starbucks, mcdonald, chipotle, subway, pizza, sushi, ramen, burger, taco, dunkin, mealpal, tst*, matto app, sunday app, heritage club, the long, semma, brown bag, devocion, raven pub, mezeh, farmer j, los tacos, mangia, pier 66, charlotte cafe, teazzi, utsav, ravagh, monkey bar, bangkok street |
+| Utilities | electric, gas & electric, water bill, internet, comcast, verizon, at&t, t-mobile, spectrum, con ed, cecony |
+| Health | pharmacy, cvs, walgreen, rite aid, dental, doctor, clinic, hospital, medical, health, derm, apothecary, labcorp, fashion district denta |
+| Shopping | amazon, apple.com, google, target, walmart (not walmart+), best buy, home depot, ikea, nordstrom, macy, gap, h&m, zara, cole haan, kardo, 365 market, judds general |
+| Entertainment | legends@yankee, stadium, concert, ticketmaster, live nation |
+| Travel | airline, delta air, united air, southwest, american air, jetblue, spirit, frontier, hotel, marriott, hilton, airbnb, avis, resort, mgm, zion national, vacation rental, ledges vacation |
+| Golf | golf, glf, bethpage, neshanicvalley, recreation.gov, sand hollow, copper rock |
 | Other Sports | racquet, tennis |
-| Insurance | insurance, geico, state farm, allstate, progressive, aetna, cigna, anthem |
+| Insurance | insurance, geico, state farm, allstate, progressive, aetna, cigna, anthem, allianz |
 | Rent | rent, lease payment, direct propert |
 | Gas | costco gas, arco, speedway, shell, chevron, exxon |
-| Subscriptions | anthropic, claude sub |
-| Fees | foreign currency, conversion fee |
+| Subscriptions | netflix, spotify, hulu, disney, hbo, apple tv, youtube, twitch, audible, kindle, anthropic, claude sub, walmart+ member |
+| Memberships | costco membership |
+| Services | u-haul, carpet clean, cambridge cleaners, fevo |
+| Fees | foreign currency, conversion fee, adj redist |
 | Unknown | (default for unmatched transactions) |
 
 ---
@@ -198,7 +201,7 @@ Before inserting, check for existing rows matching ALL of:
 - Same `amount`
 - Same `account_source`
 
-If a match exists, skip that row. After import, display: "Imported X new transactions. Skipped Y duplicates."
+Compare how many matching rows exist in the DB vs how many identical rows are in the import file. Only skip if the DB already has at least as many copies as the import contains. This allows legitimate identical transactions (e.g. two $2,000 Venmo deposits on the same day) to import correctly. After import, display: "Imported X new transactions. Skipped Y duplicates."
 
 ---
 
@@ -211,11 +214,10 @@ If a match exists, skip that row. After import, display: "Imported X new transac
 
 ---
 
-## Technical Decisions to Confirm
+## Technical Stack
 
-1. **PostgreSQL hosting:** Supabase (free tier, easy setup, built-in REST API as bonus) vs Railway vs Neon
-2. **Python backend framework:** FastAPI (async, auto-docs, modern) — recommended
-3. **React UI library:** Ant Design (excellent table component with built-in filtering/sorting, form components, date pickers)
-4. **Charting library:** Recharts (React-native, supports hover tooltips, responsive)
-5. **PDF parsing library:** pdfplumber (Python, handles the Fidelity PDF table extraction well)
-6. **Deployment:** Local development first, deploy later?
+1. **PostgreSQL hosting:** Supabase (free tier)
+2. **Python backend framework:** FastAPI (async, auto-docs)
+3. **React UI library:** Ant Design (dark mode, tables, forms, date pickers)
+4. **Charting library:** Recharts (hover tooltips, responsive)
+5. **PDF parsing library:** pdfplumber

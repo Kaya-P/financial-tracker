@@ -47,6 +47,7 @@ async def spending_by_category(
             Transaction.date >= date_from,
             Transaction.date <= date_to,
             Transaction.amount > 0,
+            Transaction.category != "Credit Card Payment",
         ))
         .group_by(Transaction.category)
         .order_by(func.sum(Transaction.amount).desc())
@@ -70,6 +71,7 @@ async def monthly_by_category(
             Transaction.date >= date_from,
             Transaction.date <= date_to,
             Transaction.amount > 0,
+            Transaction.category != "Credit Card Payment",
         ))
         .group_by("month", Transaction.category)
         .order_by("month", Transaction.category)
@@ -93,6 +95,7 @@ async def monthly_by_card(
             Transaction.date >= date_from,
             Transaction.date <= date_to,
             Transaction.amount > 0,
+            Transaction.category != "Credit Card Payment",
         ))
         .group_by("month", Transaction.account_source)
         .order_by("month", Transaction.account_source)
@@ -121,6 +124,7 @@ async def cash_flow(
         .where(and_(
             Transaction.date >= date_from,
             Transaction.date <= date_to,
+            Transaction.account_source == "Fidelity Checking Account",
         ))
         .group_by("month")
         .order_by("month")
@@ -139,6 +143,7 @@ async def dashboard_summary(db: AsyncSession = Depends(get_db)):
             Transaction.date >= month_start,
             Transaction.date <= today,
             Transaction.amount > 0,
+            Transaction.category != "Credit Card Payment",
         ))
     )
     total_spend = float(spend_result.scalar() or 0)
@@ -162,6 +167,7 @@ async def dashboard_summary(db: AsyncSession = Depends(get_db)):
             Transaction.date >= month_start,
             Transaction.date <= today,
             Transaction.amount > 0,
+            Transaction.category != "Credit Card Payment",
         ))
         .group_by(Transaction.category)
         .order_by(func.sum(Transaction.amount).desc())

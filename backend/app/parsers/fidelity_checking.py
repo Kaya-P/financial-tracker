@@ -3,16 +3,12 @@ from datetime import datetime
 from decimal import Decimal
 from app.categorizer import categorize_transaction
 
-CC_PAYMENT_PATTERNS = re.compile(
-    r"CITI AUTOPAY|AMEX EPAYMENT|CHASE CREDIT C|CARDMEMBER SER|CREDIT CARD.*PMT|AUTOPAY",
-    re.I,
-)
 
 DEPOSITS_HEADER = re.compile(r"^Deposits\s*$", re.I)
 WITHDRAWALS_HEADER = re.compile(r"^Withdrawals\s*$", re.I)
 SECTION_END = re.compile(r"^Total (Deposits|Withdrawals)", re.I)
 TRANS_LINE = re.compile(
-    r"(\d{2}/\d{2})\s+\S+\s+(.+?)\s+\-?\$?([\d,]+\.\d{2})\s*$"
+    r"(\d{2}/\d{2})\s+(?:DEBIT\s+)?(\S+\s+.+?)\s+-?\$?([\d,]+\.\d{2})\s*$"
 )
 AMOUNT_LINE = re.compile(r"^\s+\-?\$?([\d,]+\.\d{2})\s*$")
 
@@ -57,8 +53,6 @@ def parse_fidelity_checking_pdf(text: str, account_source: str, filename: str, s
         raw_amount = float(Decimal(amount_str.replace(",", "")))
 
         if section == "withdrawals":
-            if CC_PAYMENT_PATTERNS.search(description):
-                continue
             amount = raw_amount
         else:
             amount = -raw_amount
